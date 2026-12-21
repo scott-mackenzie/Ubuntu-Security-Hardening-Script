@@ -1,0 +1,70 @@
+#!/bin/bash
+# Athena Sovereign Baseline — Strict Non-Interactive CLI Entrypoint (Ubuntu 26.04 LTS)
+# Delegates to ubuntu-hardening-26-04.sh with --sovereign-mode and --non-interactive enforced.
+
+set -euo pipefail
+IFS=$'\n\t'
+
+resolve_repo_root() {
+    local src="${BASH_SOURCE[0]}"
+    while [[ -L "$src" ]]; do
+        local dir
+        dir="$(cd -P "$(dirname "$src")" && pwd)"
+        src="$(readlink "$src")"
+        [[ "$src" != /* ]] && src="${dir}/${src}"
+    done
+    cd -P "$(dirname "$src")/.." && pwd
+}
+
+REPO_ROOT="$(resolve_repo_root)"
+readonly REPO_ROOT
+readonly TARGET_SCRIPT="${REPO_ROOT}/ubuntu-hardening-26-04.sh"
+
+if [[ ! -f "$TARGET_SCRIPT" ]]; then
+    echo "ERROR: Target hardening script not found at ${TARGET_SCRIPT}" >&2
+    exit 1
+fi
+
+# Intercept -h/--help to display entrypoint-specific invocation examples
+for arg in "$@"; do
+    case "$arg" in
+        -h|--help)
+            cat << 'EOF'
+Usage: athena-harden [OPTIONS]
+
+Strict non-interactive Athena Sovereign Baseline CLI entrypoint for Ubuntu 26.04 LTS.
+Automatically enforces --sovereign-mode, --non-interactive, DEBIAN_FRONTEND=noninteractive,
+and detached stdin (</dev/null).
+
+Options:
+  --role <role>                 Node role: standard | mail | nextcloud | buildmaster |
+                                           silo | grc | mfa | web | iac
+                                (default: standard)
+  --enclave-cidr <CIDR>         Management/SASE enclave CIDR allowed on TCP 22, 10050, 62354
+                                (default: 100.70.83.0/24)
+  --clam-time <HH:MM:SS>        Daily ClamAV scan time for clamav-scan.timer (default: 03:00:00)
+  --aide-time <HH:MM:SS>        Daily AIDE check time for dailyaidecheck.timer (default: 04:00:00)
+  --aide-exclude <csv_paths>    Comma-separated absolute paths to exclude from AIDE scans
+  --skip-apt-upgrade            Skip apt-get upgrade/dist-upgrade (enabled by default)
+  --no-skip-apt-upgrade         Explicitly run apt-get upgrade/dist-upgrade
+  --migration-protected         Preserve live migration safety (no UFW reset, SSH fallback,
+                                defer immutable audit lock and GRUB lockdown edits)
+  --check-only                  Dry-run audit with zero disk writes
+  --sovereign-mode              Enabled automatically by this entrypoint
+  -V, --version                 Show script version and exit
+  -h, --help                    Show this help message and exit
+
+Examples:
+  sudo athena-harden --role web --enclave-cidr 100.70.83.0/24 --clam-time 02:30:00 --aide-time 04:15:00
+  sudo athena-harden --role mail --aide-exclude /var/vmail,/var/spool/postfix
+  athena-harden --role standard --check-only
+EOF
+            exit 0
+            ;;
+    esac
+done
+
+export DEBIAN_FRONTEND=noninteractive
+
+# Strictly non-interactive execution with detached stdin
+exec bash "$TARGET_SCRIPT" --sovereign-mode --non-interactive "$@" </dev/null

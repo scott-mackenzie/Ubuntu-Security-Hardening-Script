@@ -24,6 +24,10 @@ CLAUDE.md
 *.tmp
 *.bak
 
-# Test outputs
+# Test outputs & evidence artifacts
 test-results/
 coverage/
+build-evidence/
+__pycache__/
+*.pyc
+.pytest_cache/
